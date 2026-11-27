@@ -1,6 +1,6 @@
 {
   "name": "mcp-controld",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP server for the Control D API. Manage DNS profiles, filters, rules, and devices from an MCP client over stdio.",
   "keywords": [
     "mcp",
