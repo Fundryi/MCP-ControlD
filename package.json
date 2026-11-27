@@ -40,13 +40,13 @@
     "test": "tsx --test"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.1.0",
-    "zod": "^4.4.3"
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.1.0",
-    "@types/node": "^22.20.1",
-    "tsx": "^4.23.12",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }
