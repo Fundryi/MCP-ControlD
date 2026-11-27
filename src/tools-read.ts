@@ -34,7 +34,7 @@ const profileConfigInput = z.object({
     "default_rule",
     "all",
   ]).describe("Configuration section to read, or 'all' to fetch every section in one call."),
-  folder_id: nonEmptyString.optional().describe("Rule folder ID. Used only when section is rules; omit or pass 0 for the root folder."),
+  folder_id: nonEmptyString.optional().describe("Rule folder ID as a string. Used for the rules section, also when section is all. Omit it or pass \"0\" for the root folder."),
   ...subOrgInput,
 }).strict();
 

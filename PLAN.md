@@ -5,6 +5,10 @@ grounded in the full set of docs.controld.com reference pages, then
 adversarially cross-verified. Every API fact below traces to a doc page; nothing
 is guessed. Researched 2026-08-07.
 
+This plan is dated history. The current behavior is in the code, the README and
+the generated [docs/TOOLS.md](docs/TOOLS.md); where they disagree with this
+plan, they win.
+
 ## 1. Goal
 
 An MCP server that lets any MCP client (Claude Code, Claude Desktop, Codex CLI,
@@ -138,8 +142,9 @@ Requires the device to be on Full Analytics; logs retained ~1 month.
 **Verified absent** (both passes agree): no REST endpoints for the dashboard
 Activity Log (JSON), Statistics, org Admin Logs, or SIEM stream querying. SIEM
 streaming is Fluent Bit push, org-gated alpha — not wrappable as a request/
-response tool. Also confirmed absent: `/devices/users`, `/devices/routers`
-(claimed in one pass, found in no doc — rejected during cross-verification).
+response tool. Not in the reference: `/devices/users`, `/devices/routers`
+(claimed in one pass, found in no doc; the server later reaches them as
+undocumented paths through `controld_request_read`).
 
 ## 4. Logs / debugging — what the server can honestly offer
 
@@ -197,7 +202,7 @@ Profile/device/access/log tools accept optional `sub_org_id` → `X-Force-Org-Id
 | `controld_create_rule_folder` / `controld_update_rule_folder` / `controld_delete_rule_folder` (delete: cascade warning; hold until body contradiction resolved) | groups CRUD |
 | `controld_create_device` / `controld_update_device` / `controld_delete_device` (delete: breaks-DNS warning) | devices CRUD |
 | `controld_authorize_ips` / `controld_deauthorize_ips` | POST/DELETE /access |
-| `controld_create_sub_organization` (v1.1; `controld_update_organization` held — target semantics undocumented) | org writes |
+| `controld_create_suborg` (v1.1; `controld_update_organization` held — target semantics undocumented) | org writes |
 
 ### Safety model
 - Writes are opt-in via `CONTROLD_ENABLE_WRITES=1` (token scope can't be
@@ -234,7 +239,7 @@ src/
 ## 7. Testing
 
 - `node:test` + injected fetch; hand-written fixtures with placeholder IDs
-  (CLAUDE.md table). No live-mutation tests, ever.
+  (AGENTS.md table). No live-mutation tests, ever.
 - Contract tests: envelope unwrap, error mapping, form vs JSON encoding,
   `hostnames[]`/`ips[]` bracket encoding, redaction, CSV hostname validation.
 - Local read-only smoke script (gitignored output) once a token exists in `.env`

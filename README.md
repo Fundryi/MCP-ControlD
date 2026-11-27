@@ -1,10 +1,10 @@
 # Control D MCP Server
 
-Manage your [Control D](https://controld.com) DNS setup by talking to an AI assistant. `mcp-controld` wraps the Control D REST API as MCP tools and speaks stdio, so it works with Claude Code, Claude Desktop, Codex CLI, Cursor, and any other MCP client.
+Manage your [Control D](https://controld.com) DNS setup by talking to an AI assistant. `mcp-controld` wraps the Control D REST API as MCP tools and speaks stdio, so it works with Claude Code, Claude Desktop, Codex CLI, Cursor, and any other MCP client that can start a local stdio server.
 
 [![CI](https://github.com/Fundryi/MCP-ControlD/actions/workflows/ci.yml/badge.svg)](https://github.com/Fundryi/MCP-ControlD/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
+![Node](https://img.shields.io/badge/node-%3E%3D26-brightgreen)
 
 **Status:** working, pre-1.0.
 
@@ -25,7 +25,7 @@ With writes enabled:
 
 ## Requirements
 
-- Node.js 22 or newer. Node 20 is past end of life.
+- Node.js 26 or newer.
 - A Control D account and an API token
 
 ## Get an API token
@@ -48,9 +48,9 @@ Everything comes from environment variables, supplied by your MCP client. The se
 
 Splitting the tokens is the point: reads keep using a read-scoped credential even on a server that can write, so a read tool cannot mutate anything even if something goes wrong upstream of it.
 
-### Every option, shown
+### Every option of the two-token setup, shown
 
-This is the full `env` block with every variable set. Copy the lines you want and delete the rest. Nothing here is required except the first.
+This is the full `env` block of the two-token setup with every variable set. The older single-token setup is shown below it. Copy the lines you want and delete the rest. Nothing here is required except the first.
 
 ```json
 "env": {
@@ -190,15 +190,17 @@ With no write token the write tools do not exist. Your client cannot list them a
 
 The server speaks MCP 2026-07-28 and every older revision from 2024-10-07 to 2025-11-25, on the same command. Your client picks the revision when it connects. There is nothing to configure.
 
-On connect the server sends short instructions: start with `controld_list_profiles`, then `controld_get_profile_config` with section `all`.
+On connect the server sends short instructions: the first calls (`controld_list_profiles`, `controld_list_devices`, then `controld_get_profile_config` with section `all`), where to start when a site is blocked, how writes are gated, and the error format.
 
-The server also serves a skill, `controld-mcp`, through the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview): how Control D picks an action, the rule and log codes, and recipes such as finding out why a site is blocked. A client that supports the extension loads it from the server, so the skill always matches the server version. Nothing to install.
+The server also serves a skill, `controld-mcp`, through the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview): how Control D picks an action, the rule and log codes, and recipes such as finding out why a site is blocked. A client that supports the extension can load it from the server, so the skill matches the server version and there is nothing to install. If the skill folder cannot be loaded, the server logs a warning to stderr and runs without it; the tools and instructions still work.
 
-A failed tool call returns a normal result with `isError: true` and a short plain-text message. When Control D rejects a request, the message is Control D's own text followed by the HTTP status and the Control D error code, for example `This profile does not exist (HTTP 404, code 40401)`. A bad argument gets an input validation message that names the argument. Tokens never appear in that text. Calling a tool name that does not exist is rejected with JSON-RPC error -32602.
+A failed call to a listed tool returns a normal result with `isError: true` and a short plain-text message. When Control D rejects a request, the message is Control D's own text followed by the HTTP status and, when Control D sends one, its error code, for example `This profile does not exist (HTTP 404, code 40401)`. Network errors, timeouts and malformed responses may carry no status. A bad argument gets an input validation message that names the argument. Tokens never appear in that text. Calling a tool name that does not exist is rejected with JSON-RPC error -32602.
 
 Every tool carries MCP annotations. The 13 read and diagnostic tools have `readOnlyHint: true`. Write tools have `readOnlyHint: false`. The delete tools, `controld_deauthorize_ips`, and `controld_request_write` also have `destructiveHint: true`.
 
 ## Tool reference
+
+Every tool with its top-level parameters and annotation flags is in [docs/TOOLS.md](docs/TOOLS.md), generated from the server; the server's own tool list carries the full schemas.
 
 Profile, device, access, and log tools accept an optional `sub_org_id` when you are acting on a sub-organization.
 
@@ -222,7 +224,7 @@ Profile, device, access, and log tools accept an optional `sub_org_id` when you 
 | `controld_get_request_ip` | Get the caller IP address and handling datacenter. |
 | `controld_get_network_status` | Get Control D network incident status. |
 | `controld_export_dns_query_logs` | Export a bounded window of DNS query logs as CSV. |
-| `controld_explain_domain` | Walk a profile's rules, services, native filters, and external filters to explain how a domain is handled. |
+| `controld_explain_domain` | Walk a profile's rules, services, native filters, and external filters and list what could apply to a domain. |
 | `controld_request_read` | Escape hatch. GET any Control D path, including undocumented ones such as `/devices/users`. |
 
 ### Write tools
@@ -251,27 +253,27 @@ Registered only when a write credential is configured: either `CONTROLD_API_TOKE
 | `controld_deauthorize_ips` | Deauthorize IP addresses. |
 | `controld_create_suborg` | Create a sub-organization. |
 | `controld_update_organization` | Modify an organization's contact and policy details. |
-| `controld_request_write` | Escape hatch. Send any mutating request to any Control D path. |
+| `controld_request_write` | Escape hatch. Send a POST, PUT, PATCH or DELETE to a Control D API path. |
 
 ## Limits and caveats
 
 `controld_export_dns_query_logs` uses Control D's CSV analytics endpoint, because there is no documented JSON REST API for dashboard query logs. It needs Full Analytics on the device, takes a bounded time window, and caps the response size. It works on personal accounts, where the analytics endpoint is discovered from the account record.
 
-`controld_explain_domain` walks your configuration; it does not resolve DNS. It lists matching custom rules in Control D's [documented matching order](https://docs.controld.com/docs/advanced-rules-creation-guide), and says outright which sections it could not evaluate: services and filters are listed, not matched against the domain. For the action Control D actually took, use the query logs.
+`controld_explain_domain` walks your configuration; it does not resolve DNS. It reads the root folder and up to 99 other folders (`folder_walk.truncated` says when more exist) and sorts what it finds into buckets: custom rules that name the domain exactly, custom rules on a parent domain or a matching wildcard (disabled rules included), then the enabled services, filters and default rule as configured. It does not rank the matches or pick the rule that wins; Control D's [documented matching order](https://docs.controld.com/docs/advanced-rules-creation-guide) decides that. It also says outright which sections it could not evaluate: services and filters are listed, not matched against the domain. For the action Control D actually took, use the query logs.
 
 `controld_update_organization` covers `PUT /organizations`. Control D documents the fields but no identifier parameter, and does not say how the target organization is chosen. This tool has not been verified against a live organization account. Treat the target as unconfirmed and check what changed afterwards. If that is not acceptable, make the change in the Control D dashboard instead.
 
-The two escape hatches, `controld_request_read` and `controld_request_write`, exist because Control D has endpoints its docs do not cover. They validate the path and nothing else. The named tools check their inputs against the documented schema; the escape hatches hand your arguments straight to the API. Reach for them last.
+The two escape hatches, `controld_request_read` and `controld_request_write`, exist because Control D has endpoints its docs do not cover. They check the path, `controld_request_write` accepts only POST, PUT, PATCH and DELETE, and its body must be a set of named fields in the chosen encoding. Nothing checks the body against what the endpoint expects. The named tools check their inputs against the documented schema; the escape hatches hand your fields straight to the API. Reach for them last.
 
 ## Safety
 
-- Reads and writes use separate credentials. A GET always uses the read token, so it cannot mutate anything even if the server also holds a write token.
+- Reads and writes use separate credentials when you set both tokens. A GET always uses the read credential, so with a read-scoped token it cannot mutate anything even if the server also holds a write token. The older single token fills both roles.
 - Write tools are not registered without a write token. There is nothing for a prompt to call.
 - Delete tools have their own names, need explicit identifiers, and carry destructive MCP annotations so your client can prompt you. `controld_request_write` is annotated destructive too, because it can be.
 - No read tool can trigger a write as a side effect. The server checks its own annotations at startup and refuses to run if a tool is labeled wrong.
 - Tokens are read from the environment only. They are never logged, never returned in an MCP error, and authorization headers are redacted before any error text is passed on.
-- Paths are host-relative and validated. A path such as `//example.com/x` cannot retarget the request at another host. The CSV export checks the hostname before attaching credentials, so the token only ever goes to Control D or to a host you configured yourself in `CONTROLD_API_BASE_URL`.
-- Tool output is capped at 1 MiB, with a truncation notice, so a huge response cannot flood your client's context.
+- Paths are host-relative and validated. A path such as `//example.com/x` cannot retarget the request at another host. The CSV export checks the hostname before attaching credentials, so the server only starts requests with the token to Control D or to a host you configured yourself in `CONTROLD_API_BASE_URL`.
+- Successful tool output is capped at 1 MiB, with a truncation notice, so a huge response cannot flood your client's context.
 - Every request has a timeout, so a hung API call cannot stall your session. Only GET is ever retried. A write is never replayed, because a failure can arrive after the change already took effect.
 - Every published version is built from source and gated on the full test suite at publish time, so a release cannot contain a stale build or a failing test.
 
@@ -292,8 +294,10 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 ## Development
 
 ```sh
-npm test          # run the test suite
-npm run build     # compile to dist/
+npm test                # build, check docs/TOOLS.md is current, run the test suite
+npm run build           # compile to dist/
+npm run gen:tool-docs   # regenerate docs/TOOLS.md after a tool change (build first)
+npm run scan:secrets    # scan tracked files for tokens and personal data
 ```
 
 Tests use fixtures and a stubbed `fetch`. Nothing in the suite touches a live account.

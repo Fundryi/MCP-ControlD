@@ -1,0 +1,27 @@
+# Control D MCP
+
+> MCP server for the Control D DNS API, written in TypeScript for Node 26 and published to npm as `mcp-controld`. Read and diagnostic tools with a read token; write tools only when a write credential is set.
+
+## Using the server
+
+- [README](README.md): what it does, tokens, client setup, every setting, limits, safety, troubleshooting.
+- [Skill](skills/controld-mcp/SKILL.md): how Control D picks an action, rule and log codes, recipes, write rules, error recovery.
+- [Server instructions](src/instructions.ts): the short form every client receives on connect.
+- [Tool reference](docs/TOOLS.md): every tool with its top-level parameters and annotation flags, generated from the server.
+- [Environment variables](.env.example): every setting, documented, placeholder values only.
+- [Security](SECURITY.md): how tokens are handled, the escape hatches, reporting a problem.
+
+## Working on the code
+
+- [AGENTS.md](AGENTS.md): rules for this repo (public repo, secrets, safety, protocol, tests, agent texts).
+- [CLAUDE.md](CLAUDE.md): a stub that imports AGENTS.md for Claude Code.
+- [PLAN.md](PLAN.md): the dated research plan and endpoint inventory; history, not current behavior.
+
+## Facts that save a round trip
+
+- `CONTROLD_API_TOKEN_READ` signs every GET. `CONTROLD_API_TOKEN_WRITE` signs everything else; without a write credential the write tools are not listed.
+- Start with `controld_list_profiles`, `controld_list_devices`, then `controld_get_profile_config` with section `all`.
+- For a blocked or broken site: `controld_export_dns_query_logs` shows what happened (full analytics devices only), `controld_explain_domain` lists candidate rules from the configuration (root plus up to 99 folders) without picking a winner.
+- Control D errors end with `(HTTP <status>, code <code>)`, the code only when Control D sends one; network errors and timeouts may carry no status. 403 code 40301 can also mean the path does not exist.
+- The server never retries a write; a failed write may still have taken effect.
+- The skill is served over the MCP Skills extension (`skills/list`, then `resources/read` of `skill://controld-mcp/SKILL.md`).

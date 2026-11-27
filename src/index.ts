@@ -9,7 +9,8 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
 import { createControlDClient, redact, resolveConfig } from "./client.js";
 import type { ControlDClient, ResolvedConfig } from "./client.js";
-import { INSTRUCTIONS, registerTools } from "./tools.js";
+import { INSTRUCTIONS } from "./instructions.js";
+import { registerTools } from "./tools.js";
 
 // package.json ships in the npm tarball, so `npm version` is the only place to bump.
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };

@@ -13,6 +13,8 @@ CLAUDE.local.md
 *.token
 *token*.json
 *secret*
+!scripts/scan-secrets.mjs
+!.secret-scan-local.txt.example
 *credential*
 # MCP client configs — these embed API tokens
 claude_desktop_config.json
@@ -25,6 +27,8 @@ scratch/
 private/
 notes/
 *.local.*
+# Personal denylist for scripts/scan-secrets.mjs
+.secret-scan-local.txt
 
 # --- Build / tooling ---
 node_modules/
