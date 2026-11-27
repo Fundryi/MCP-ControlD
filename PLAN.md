@@ -86,10 +86,10 @@ extracted from the page payload, each page fetched as raw markdown via its
 | GET | `/profiles/{profile_id}/groups` | list folders |
 | POST | `/profiles/{profile_id}/groups` | `name`, `do`, `status` required; `via` optional |
 | PUT | `/profiles/{profile_id}/groups/{folder}` | modify folder / inherited action |
-| DELETE | `/profiles/{profile_id}/groups/{folder}` | **cascades to contained rules**; spec contradictorily marks body fields required — verify live |
+| DELETE | `/profiles/{profile_id}/groups/{folder}` | **cascades to contained rules**; spec marks body fields required, but an empty body works (live-verified, `1c9e05c`) |
 | GET | `/profiles/{profile_id}/rules/{folder_id}` | folder `0`/omitted = root; list response nests action as `action: {do, via}` (differs from flat write body) |
-| POST | `/profiles/{profile_id}/rules` | bulk: `hostnames[]`, `do`, `status` required; `via`, `via_v6`, `group` optional |
-| PUT | `/profiles/{profile_id}/rules` | same fields; selects rules by hostname (PK = hostname) — confirm live before shipping |
+| POST | `/profiles/{profile_id}/rules` | bulk: `hostnames[]`, `do`, `status` required; `via`, `via_v6`, `group`, `comment` (max 64) optional |
+| PUT | `/profiles/{profile_id}/rules` | same fields, `comment: ""` clears; selects rules by hostname, unlisted rules untouched (live-verified, `1c9e05c`) |
 | DELETE | `/profiles/{profile_id}/rules/{hostname}` | one rule |
 
 ### Endpoints (devices)

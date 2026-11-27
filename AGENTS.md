@@ -71,6 +71,9 @@ If you are unsure whether a value is personal, it is. Use a placeholder.
 - Auth: `authorization: Bearer <token>`
 - Tokens are `read` or `write` scoped and can be IP-restricted
 - Docs: https://docs.controld.com/reference/get-started
+- Changelog: https://docs.controld.com/changelog (product releases; no separate
+  API changelog found, so compare the reference against `PLAN.md` when checking
+  for API changes)
 
 Docs pages are JS-rendered, so plain fetching returns empty shells. Use
 https://docs.controld.com/llms.txt for the page index, and fetch individual
@@ -154,8 +157,6 @@ Design and endpoint inventory are settled — see [PLAN.md](PLAN.md).
   fields for `PUT /organizations` but no identifier parameter, so how the target
   organization is chosen is an inference. Confirming it needs a live
   organization account. The tool says so in its own description.
-- `PLAN.md` items marked "verify live" that still need a write token and a
-  throwaway profile: rule-update semantics and the folder-delete body.
 
 ## Shared knowledge base
 

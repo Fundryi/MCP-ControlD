@@ -153,6 +153,7 @@ test("write tools send the documented methods, paths, and body encodings", async
       do: 0,
       status: 1,
       folder_id: "abcdefghij",
+      comment: "Example rule",
     });
     await call("controld_update_custom_rules", {
       profile_id: "1234567890",
@@ -160,6 +161,7 @@ test("write tools send the documented methods, paths, and body encodings", async
       do: 1,
       status: 1,
       folder_id: 0,
+      comment: "",
     });
     await call("controld_delete_custom_rule", {
       profile_id: "1234567890",
@@ -260,6 +262,8 @@ test("write tools send the documented methods, paths, and body encodings", async
     const rulesBody = new URLSearchParams(requests[7].body);
     assert.deepEqual(rulesBody.getAll("hostnames[]"), ["example.com", "www.example.com"]);
     assert.equal(rulesBody.get("group"), "abcdefghij");
+    assert.equal(rulesBody.get("comment"), "Example rule");
+    assert.equal(new URLSearchParams(requests[8].body).get("comment"), "");
 
     for (const index of [16, 17]) {
       assert.equal(requests[index].contentType, "application/x-www-form-urlencoded");
