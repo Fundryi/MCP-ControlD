@@ -93,7 +93,7 @@ export const diagnosticsTools: readonly ToolDefinition[] = [
   defineTool({
     name: "controld_explain_domain",
     config: {
-      description: "Explain profile configuration relevant to a domain. This is a heuristic config walk, not a DNS resolution trace; Control D precedence is not formally documented.",
+      description: "Explain profile configuration relevant to a domain. This is a config walk, not a DNS resolution trace: enabled services and filters are listed, not matched against the domain. For the action Control D actually took, export the DNS query logs.",
       inputSchema: z.object({
         profile_id: nonEmptyString.describe("Profile ID."),
         domain: z.string().trim().min(1).describe("Domain to inspect."),
@@ -165,7 +165,7 @@ export const diagnosticsTools: readonly ToolDefinition[] = [
       return {
         domain: inspectedDomain,
         scope: "Configuration walk only; this is not a DNS resolution trace.",
-        precedence_notice: "Findings are listed in a plausible custom-rule, service-rule, filter, default-rule order; Control D precedence is not formally documented.",
+        precedence_notice: "Findings follow Control D's documented matching order: custom rules, service rules, filters, then the default rule. Among custom rules, plain domain rules beat wildcard rules and the most specific domain wins; this walk lists matches without picking the winner. See https://docs.controld.com/docs/advanced-rules-creation-guide.",
         folder_walk: {
           limit: MAX_RULE_FOLDERS,
           discovered: groups.length + 1,

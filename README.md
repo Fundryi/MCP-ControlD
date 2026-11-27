@@ -192,6 +192,8 @@ The server speaks MCP 2026-07-28 and every older revision from 2024-10-07 to 202
 
 On connect the server sends short instructions: start with `controld_list_profiles`, then `controld_get_profile_config` with section `all`.
 
+The server also serves a skill, `controld-mcp`, through the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview): how Control D picks an action, the rule and log codes, and recipes such as finding out why a site is blocked. A client that supports the extension loads it from the server, so the skill always matches the server version. Nothing to install.
+
 A failed tool call returns a normal result with `isError: true` and a short plain-text message. When Control D rejects a request, the message is Control D's own text followed by the HTTP status and the Control D error code, for example `This profile does not exist (HTTP 404, code 40401)`. A bad argument gets an input validation message that names the argument. Tokens never appear in that text. Calling a tool name that does not exist is rejected with JSON-RPC error -32602.
 
 Every tool carries MCP annotations. The 13 read and diagnostic tools have `readOnlyHint: true`. Write tools have `readOnlyHint: false`. The delete tools, `controld_deauthorize_ips`, and `controld_request_write` also have `destructiveHint: true`.
@@ -255,7 +257,7 @@ Registered only when a write credential is configured: either `CONTROLD_API_TOKE
 
 `controld_export_dns_query_logs` uses Control D's CSV analytics endpoint, because there is no documented JSON REST API for dashboard query logs. It needs Full Analytics on the device, takes a bounded time window, and caps the response size. It works on personal accounts, where the analytics endpoint is discovered from the account record.
 
-`controld_explain_domain` walks your configuration; it does not resolve DNS. Control D has not formally documented its precedence rules, so the tool reports what it matched in a plausible order and says outright which sections it could not evaluate. Treat it as a research aid, not an authoritative answer.
+`controld_explain_domain` walks your configuration; it does not resolve DNS. It lists matching custom rules in Control D's [documented matching order](https://docs.controld.com/docs/advanced-rules-creation-guide), and says outright which sections it could not evaluate: services and filters are listed, not matched against the domain. For the action Control D actually took, use the query logs.
 
 `controld_update_organization` covers `PUT /organizations`. Control D documents the fields but no identifier parameter, and does not say how the target organization is chosen. This tool has not been verified against a live organization account. Treat the target as unconfirmed and check what changed afterwards. If that is not acceptable, make the change in the Control D dashboard instead.
 

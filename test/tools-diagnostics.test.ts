@@ -200,7 +200,7 @@ test("walks root and folder rules and reports heuristic domain findings", async 
     const report = JSON.parse(textContent(result));
     assert.equal(report.domain, "sub.example.com");
     assert.match(report.scope, /not a DNS resolution trace/);
-    assert.match(report.precedence_notice, /not formally documented/);
+    assert.match(report.precedence_notice, /documented matching order/);
     assert.deepEqual(
       report.findings.exact_custom_rules.map(({ rule }: { rule: { PK: string } }) => rule.PK),
       ["sub.example.com"],

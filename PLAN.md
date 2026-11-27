@@ -152,8 +152,8 @@ response tool. Also confirmed absent: `/devices/users`, `/devices/routers`
 3. **Analytics level control**: read/set per-device `stats` (0 off / 1 counts /
    2 full) so log collection can be turned on before debugging.
 4. **"Why is domain X blocked?"**: config-walk over custom rules → folders →
-   service rules → filters → default rule. Heuristic (precedence isn't formally
-   documented) — answers cite which config object matched and, when analytics
+   service rules → filters → default rule, Control D's documented matching
+   order — answers cite which config object matched and, when analytics
    are on, can be confirmed against the CSV export's `trigger` column.
 5. **`GET /network`**: Control D-side incident visibility.
 

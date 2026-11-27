@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { McpServer } from "@modelcontextprotocol/server";
+import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
 import { createControlDClient, redact, resolveConfig } from "./client.js";
@@ -23,6 +25,13 @@ try {
   process.exit(1);
 }
 
+const skills = await loadSkills(fileURLToPath(new URL("../skills", import.meta.url)), {
+  onWarning: (warning) => console.error(`mcp-controld skill ${warning.path}: ${warning.message}`),
+}).catch((error: unknown) => {
+  console.error(`mcp-controld: skills not served: ${error instanceof Error ? error.message : String(error)}`);
+  return undefined;
+});
+
 // serveStdio may build more than one server per process (a probe it throws
 // away, then the real one), so keep state at module level, not on the server.
 function buildServer(): McpServer {
@@ -31,6 +40,7 @@ function buildServer(): McpServer {
     { instructions: INSTRUCTIONS },
   );
   registerTools(server, client, config.writeToken !== undefined);
+  skills?.attach(server);
   return server;
 }
 

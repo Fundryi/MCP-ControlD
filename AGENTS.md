@@ -145,6 +145,12 @@ revisions 2024-10-07 to 2025-11-25 on one stdio command. That needs SDK v2.
   write is safe.
 - `INSTRUCTIONS` in `src/tools.ts` goes to every client on connect. If you
   change the first calls, the error shape, or the read/write split, update it.
+- `skills/controld-mcp/SKILL.md` is served to clients through the Skills
+  extension (`loadSkills` in `src/index.ts`) and ships in the npm package.
+  `INSTRUCTIONS` is a summary of it, and some clients show the skill instead
+  of the instructions, so the skill must hold every claim `INSTRUCTIONS`
+  makes. When a tool's name, inputs or behavior changes, update the skill in
+  the same commit. The skill is public: placeholders only.
 - To check a protocol change for real, connect the built server with the v2
   client three ways (`versionNegotiation` mode `"legacy"`,
   `{ pin: "2026-07-28" }`, `"auto"`) and once with a v1 client.
