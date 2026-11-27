@@ -115,8 +115,13 @@ reachable from local branches; it is not a complete history audit. CI runs
   hand a raw string to `client.request`, and never resolve a path with
   `new URL(path, base)` — that lets `//host` retarget the request and carry the
   token off-site.
-- Anything that attaches a credential to a whole URL must check the hostname
-  first. See `assertAllowedHost`.
+- Before sending credentials to a caller-supplied whole URL, call
+  `assertAllowedHost`.
+- Both fetches in `src/client.ts` use `redirect: "manual"`, and
+  `refuseRedirect` fails Fetch redirect statuses (301, 302, 303, 307, 308) and
+  opaque redirects, naming the status when there is one. Following a redirect
+  would send a write's body and `X-Force-Org-Id` to the target, or turn a write
+  into a GET there that still reports success.
 - The escape hatches check the path; `controld_request_write` also limits the
   method to POST, PUT, PATCH and DELETE and checks the body's shape and
   encoding. Nothing checks the body against the endpoint.
@@ -216,8 +221,8 @@ revisions 2024-10-07 to 2025-11-25 on one stdio command. That needs SDK v2.
 ## Tests
 
 - `npm test`: builds, checks `docs/TOOLS.md` with `gen-tool-docs.mjs --check`,
-  then runs the `test/*.test.ts` files with `node:test` through `tsx`. Fixtures and a
-  stubbed `fetch` only. No tests that mutate a live account.
+  then runs the `test/*.test.ts` files with `node:test` through `tsx`. Fixtures, a
+  stubbed `fetch` and loopback HTTP servers only. No test touches a live account.
 - The drift guards live in `test/tools.test.ts`, in the three tests titled
   "built server: ...", "built server serves the controld-mcp skill: ..." and
   "agent texts: ...". They start `dist/index.js` with an invented token and a

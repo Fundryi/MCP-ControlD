@@ -272,7 +272,7 @@ The two escape hatches, `controld_request_read` and `controld_request_write`, ex
 - Delete tools have their own names, need explicit identifiers, and carry destructive MCP annotations so your client can prompt you. `controld_request_write` is annotated destructive too, because it can be.
 - No read tool can trigger a write as a side effect. The server checks its own annotations at startup and refuses to run if a tool is labeled wrong.
 - Tokens are read from the environment only. They are never logged, never returned in an MCP error, and authorization headers are redacted before any error text is passed on.
-- Paths are host-relative and validated. A path such as `//example.com/x` cannot retarget the request at another host. The CSV export checks the hostname before attaching credentials, so the server only starts requests with the token to Control D or to a host you configured yourself in `CONTROLD_API_BASE_URL`.
+- Paths are host-relative and validated. A path such as `//example.com/x` cannot retarget the request at another host. The CSV export checks the hostname before sending credentials, so the server only sends the token to Control D or to a host you configured yourself in `CONTROLD_API_BASE_URL`. The server never follows API redirects: a redirect fails the call with its HTTP status, and nothing goes to the redirect target. If a proxy in `CONTROLD_API_BASE_URL` redirects, point the variable at the final trusted URL.
 - Successful tool output is capped at 1 MiB, with a truncation notice, so a huge response cannot flood your client's context.
 - Every request has a timeout, so a hung API call cannot stall your session. Only GET is ever retried. A write is never replayed, because a failure can arrive after the change already took effect.
 - Every published version is built from source and gated on the full test suite at publish time, so a release cannot contain a stale build or a failing test.
@@ -300,7 +300,7 @@ npm run gen:tool-docs   # regenerate docs/TOOLS.md after a tool change (build fi
 npm run scan:secrets    # scan tracked files for tokens and personal data
 ```
 
-Tests use fixtures and a stubbed `fetch`. Nothing in the suite touches a live account.
+Tests use fixtures, a stubbed `fetch` and loopback HTTP servers. Nothing in the suite touches a live account.
 
 ## License
 

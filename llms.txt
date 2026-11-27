@@ -22,6 +22,6 @@
 - `CONTROLD_API_TOKEN_READ` signs every GET. `CONTROLD_API_TOKEN_WRITE` signs everything else; without a write credential the write tools are not listed.
 - Start with `controld_list_profiles`, `controld_list_devices`, then `controld_get_profile_config` with section `all`.
 - For a blocked or broken site: `controld_export_dns_query_logs` shows what happened (full analytics devices only), `controld_explain_domain` lists candidate rules from the configuration (root plus up to 99 folders) without picking a winner.
-- Control D errors end with `(HTTP <status>, code <code>)`, the code only when Control D sends one; network errors and timeouts may carry no status. 403 code 40301 can also mean the path does not exist.
+- Control D errors end with `(HTTP <status>, code <code>)`, the code only when Control D sends one; network errors and timeouts may carry no status. 403 code 40301 can also mean the path does not exist. HTTP redirects from the API are refused, never followed; the error says "answered with a redirect" and gives the status when known.
 - The server never retries a write; a failed write may still have taken effect.
 - The skill is served over the MCP Skills extension (`skills/list`, then `resources/read` of `skill://controld-mcp/SKILL.md`).

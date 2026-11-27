@@ -113,6 +113,7 @@ Inputs of the common write tools, so you can name the exact call even when the s
 ## Errors
 
 - A failed call to a listed tool returns `isError` with a short message. A Control D error ends with `(HTTP <status>, code <code>)`, the code only when Control D sends one, for example `(HTTP 404, code 40401)`. Network errors, timeouts and malformed responses may carry no status.
+- The server refuses HTTP redirects from the API (301, 302, 303, 307, 308). The call fails with `Control D API answered with a redirect (HTTP <status>)`, the status only when known, and nothing reaches the redirect target. If a configured proxy redirects, its operator must point `CONTROLD_API_BASE_URL` at the final URL. A refused write may still have taken effect at the API: read the same target before trying again.
 - `(HTTP 403, code 40301)`, "This token does not have access to this endpoint", can also mean the path does not exist. Check the path first, then the token's scope.
 - `Input validation error` names what to fix in the arguments. An unknown tool name is a protocol error, -32602.
 - A successful result over 1 MiB ends with a `[TRUNCATED: ...]` line.

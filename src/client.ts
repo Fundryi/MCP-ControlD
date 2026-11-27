@@ -226,6 +226,18 @@ function safeError(error: unknown, tokens: readonly (string | undefined)[]): Err
   return safe;
 }
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+async function refuseRedirect(response: Response): Promise<void> {
+  const opaque = response.type === "opaqueredirect";
+  if (!opaque && !REDIRECT_STATUSES.has(response.status)) return;
+  await discard(response);
+  const status = opaque ? "" : ` (HTTP ${response.status})`;
+  throw new Error(
+    `Control D API answered with a redirect${status}. The server does not follow redirects, so nothing was sent to the redirect target.`,
+  );
+}
+
 export function createControlDClient(options: CreateClientOptions = {}): ControlDClient {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const explicit = options.token ?? options.readToken ?? options.writeToken;
@@ -280,6 +292,7 @@ export function createControlDClient(options: CreateClientOptions = {}): Control
             method,
             headers,
             body,
+            redirect: "manual",
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
           if (attempt === MAX_ATTEMPTS - 1 || !shouldRetry(response.status, method)) break;
@@ -287,6 +300,7 @@ export function createControlDClient(options: CreateClientOptions = {}): Control
           await discard(response);
           await sleep(delay);
         }
+        await refuseRedirect(response);
         const responseText = await response.text();
         let envelope: unknown;
         try {
@@ -337,6 +351,7 @@ export function createControlDClient(options: CreateClientOptions = {}): Control
           response = await fetchImpl(url, {
             method: "GET",
             headers,
+            redirect: "manual",
             signal: AbortSignal.timeout(RAW_GET_TIMEOUT_MS),
           });
           if (attempt === MAX_ATTEMPTS - 1 || !shouldRetry(response.status, "GET")) break;
@@ -344,6 +359,7 @@ export function createControlDClient(options: CreateClientOptions = {}): Control
           await discard(response);
           await sleep(delay);
         }
+        await refuseRedirect(response);
         if (!response.ok) {
           throw new Error(`Control D request failed (HTTP ${response.status}).`);
         }

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import test from "node:test";
 
 import { createControlDClient, decodeTruncated, redact, resolveBaseUrl, resolveConfig } from "../src/client.js";
@@ -343,4 +346,77 @@ test("redacts a token that arrives as an error code", async () => {
     assert.equal((error as Error).message, "denied (HTTP 403, code [REDACTED])");
     return true;
   });
+});
+
+test("refuses an API redirect instead of following it, on writes and on rawGet", { timeout: 10_000 }, async (t) => {
+  const listen = async (handler: http.RequestListener) => {
+    const server = http.createServer(handler);
+    t.after(() => new Promise<void>((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    }));
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    return server;
+  };
+  const portOf = (server: http.Server) => (server.address() as AddressInfo).port;
+
+  const received: string[] = [];
+  const target = await listen((req, res) => {
+    received.push(`${req.method} ${req.url}`);
+    req.resume();
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ success: true, body: { landed: "target" } }));
+  });
+  let status = 307;
+  let apiHits = 0;
+  const api = await listen((req, res) => {
+    apiHits += 1;
+    req.resume();
+    res.writeHead(status, { location: `http://127.0.0.1:${portOf(target)}${req.url}` });
+    res.end();
+  });
+
+  const baseUrl = `http://127.0.0.1:${portOf(api)}`;
+  const client = createControlDClient({ token, baseUrl, orgId: "abcdefghij" });
+  const cases: [number, string, () => Promise<unknown>][] = [
+    [307, "POST", () => client.request("/profiles/1234567890/rules", {
+      method: "POST",
+      body: { encoding: "form", value: { do: 0, status: 1, hostnames: ["example.com"] } },
+    })],
+    [303, "PUT", () => client.request("/profiles/1234567890/options/ai_malware", {
+      method: "PUT",
+      body: { encoding: "json", value: { status: 1 } },
+    })],
+    [307, "rawGet", () => client.rawGet(new URL(`${baseUrl}/log.csv`))],
+  ];
+
+  for (const [code, label, call] of cases) {
+    status = code;
+    apiHits = 0;
+    await assert.rejects(call(), (error: unknown) => {
+      assert(error instanceof Error);
+      assert.match(error.message, new RegExp(`redirect.*HTTP ${code}`, "i"), label);
+      assert(!error.message.includes(token), label);
+      return true;
+    });
+    assert.equal(apiHits, 1, `${label}: one request to the API, no retry`);
+  }
+  assert.deepEqual(received, [], "the redirect target must receive nothing");
+
+  for (const code of [304, 305]) {
+    status = code;
+    await assert.rejects(client.request("/profiles"), (error: unknown) => {
+      assert.equal((error as Error).message, `Control D API request failed (HTTP ${code}).`);
+      return true;
+    });
+  }
+
+  const opaque = async () => ({ type: "opaqueredirect", status: 0, body: null }) as unknown as Response;
+  const opaqueClient = createControlDClient({ token, fetch: opaque as typeof globalThis.fetch });
+  await assert.rejects(
+    opaqueClient.request("/profiles"),
+    { message: "Control D API answered with a redirect. The server does not follow redirects, so nothing was sent to the redirect target." },
+  );
 });
