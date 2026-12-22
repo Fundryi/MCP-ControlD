@@ -31,6 +31,14 @@ const organizationInput = {
   parent_profile: nonEmptyString.optional().describe("Global profile PK enforced on all created devices."),
 };
 
+const internalDomainEntryId = nonEmptyString.describe("Entry ID: the id of a local entry from controld_list_internal_domains.");
+const internalDomainInput = {
+  domain: nonEmptyString.max(253).describe("Domain suffix such as corp.example.com. No scheme, path, port, wildcard or IP address. Use punycode for internationalized names."),
+  resolvers: z.array(nonEmptyString).max(4),
+  mode: z.enum(["os", "resolvers"]),
+  comment: z.string().max(255).describe("Description of the entry, up to 255 characters."),
+};
+
 const deviceCreateInput = {
   name: nonEmptyString,
   client_count: nonEmptyString,
@@ -123,7 +131,7 @@ export const writeTools: readonly ToolDefinition[] = [
   defineTool({
     name: "controld_set_profile_option",
     config: {
-      description: "Enable, disable, or set the value of a Control D profile option.",
+      description: "Enable, disable, or set the value of a Control D profile option. Not for safesearch and safeyoutube: use controld_set_profile_restriction. Control D rejects those two here with 'Option has moved to a restriction', yet still writes or clears the old option entry (live-verified).",
       inputSchema: z.object({
         profile_id: nonEmptyString,
         name: nonEmptyString,
@@ -138,6 +146,27 @@ export const writeTools: readonly ToolDefinition[] = [
       {
         method: "PUT",
         body: { encoding: "form", value },
+        subOrgId: sub_org_id,
+      },
+    ),
+  }),
+  defineTool({
+    name: "controld_set_profile_restriction",
+    config: {
+      description: "Enable or disable a restriction on a Control D profile, such as Safe Search or Restricted YouTube. Returns the names of all restrictions enabled afterwards. Stored separately from profile options: disabling a restriction leaves an old option entry of the same name in place.",
+      inputSchema: z.object({
+        profile_id: nonEmptyString,
+        name: nonEmptyString.describe("Restriction PK, such as safesearch or safeyoutube. See controld_list_catalog with catalog 'profile_restrictions'."),
+        status: binaryStatus,
+        ...subOrgInput,
+      }).strict(),
+      annotations: writeAnnotations,
+    },
+    handler: (client, { profile_id, name, status, sub_org_id }) => client.request(
+      `/profiles/${segment(profile_id)}/restrictions/${segment(name)}`,
+      {
+        method: "PUT",
+        body: { encoding: "form", value: { status } },
         subOrgId: sub_org_id,
       },
     ),
@@ -458,6 +487,63 @@ export const writeTools: readonly ToolDefinition[] = [
       body: { encoding: "form", value },
       subOrgId: sub_org_id,
     }),
+  }),
+  defineTool({
+    name: "controld_create_internal_domain",
+    config: {
+      description: "Add an Internal Domain to an organization: managed ctrld on its endpoints then resolves that domain and all its subdomains outside Control D. A domain that already exists fails with HTTP 409. Returns the complete Internal Domains state. Organization accounts only, Admin or Owner permission. UNVERIFIED: built from Control D's documentation, never run against a live organization. Ask the user to confirm before calling it.",
+      inputSchema: z.object({
+        domain: internalDomainInput.domain,
+        resolvers: internalDomainInput.resolvers.optional().describe("Up to 4 unicast IPv4 or IPv6 resolver addresses, in the order they are used. Omit it or send an empty list to use the endpoint's network or VPN DNS."),
+        mode: internalDomainInput.mode.optional().describe("'os' uses the endpoint's network or VPN DNS and needs resolvers empty or omitted. 'resolvers' needs at least one address. Follows resolvers when omitted."),
+        comment: internalDomainInput.comment.optional(),
+        ...subOrgInput,
+      }).strict(),
+      annotations: writeAnnotations,
+    },
+    handler: (client, { sub_org_id, ...value }) => client.request("/network-settings/internal-domains", {
+      method: "POST",
+      body: { encoding: "json", value },
+      subOrgId: sub_org_id,
+    }),
+  }),
+  defineTool({
+    name: "controld_update_internal_domain",
+    config: {
+      description: "Modify a local Internal Domain of an organization. Send at least one field to change; omitted fields keep their value. Entries inherited from the parent organization are read-only and fail with HTTP 404. Returns the complete Internal Domains state. Organization accounts only, Admin or Owner permission. UNVERIFIED: built from Control D's documentation, never run against a live organization. Ask the user to confirm before calling it.",
+      inputSchema: z.object({
+        entry_id: internalDomainEntryId,
+        domain: internalDomainInput.domain.optional(),
+        resolvers: internalDomainInput.resolvers.nullable().optional().describe("Replaces the resolver list, up to 4 addresses. An empty list or null switches the entry to the endpoint's network or VPN DNS."),
+        mode: internalDomainInput.mode.optional().describe("'os' clears the resolver list. 'resolvers' keeps the stored list unless you also send resolvers. 'os' with a non-empty resolvers list is rejected."),
+        comment: internalDomainInput.comment.optional(),
+        ...subOrgInput,
+      }).strict().refine(
+        ({ domain, resolvers, mode, comment }) => [domain, resolvers, mode, comment].some((field) => field !== undefined),
+        { message: "Send at least one of domain, resolvers, mode or comment." },
+      ),
+      annotations: writeAnnotations,
+    },
+    handler: (client, { entry_id, sub_org_id, ...value }) => client.request(
+      `/network-settings/internal-domains/${segment(entry_id)}`,
+      {
+        method: "PUT",
+        body: { encoding: "json", value },
+        subOrgId: sub_org_id,
+      },
+    ),
+  }),
+  defineTool({
+    name: "controld_delete_internal_domain",
+    config: {
+      description: "Delete a local Internal Domain of an organization. Its endpoints stop resolving that domain through their local or listed resolvers, which can break internal hostnames. Entries inherited from the parent organization fail with HTTP 404. Returns the complete Internal Domains state. Organization accounts only, Admin or Owner permission. UNVERIFIED: built from Control D's documentation, never run against a live organization. Ask the user to confirm before calling it.",
+      inputSchema: z.object({ entry_id: internalDomainEntryId, ...subOrgInput }).strict(),
+      annotations: destructiveAnnotations,
+    },
+    handler: (client, { entry_id, sub_org_id }) => client.request(
+      `/network-settings/internal-domains/${segment(entry_id)}`,
+      { method: "DELETE", subOrgId: sub_org_id },
+    ),
   }),
   defineTool({
     name: "controld_request_write",

@@ -21,6 +21,7 @@ const writeToolNames = [
   "controld_update_profile",
   "controld_delete_profile",
   "controld_set_profile_option",
+  "controld_set_profile_restriction",
   "controld_set_filters",
   "controld_set_service_rule",
   "controld_set_default_rule",
@@ -37,6 +38,9 @@ const writeToolNames = [
   "controld_deauthorize_ips",
   "controld_create_suborg",
   "controld_update_organization",
+  "controld_create_internal_domain",
+  "controld_update_internal_domain",
+  "controld_delete_internal_domain",
   "controld_request_write",
 ] as const;
 
@@ -111,6 +115,7 @@ test("write tools send the documented methods, paths, and body encodings", async
         "controld_delete_rule_folder",
         "controld_delete_device",
         "controld_deauthorize_ips",
+        "controld_delete_internal_domain",
         "controld_request_write",
       ],
     );
@@ -230,6 +235,11 @@ test("write tools send the documented methods, paths, and body encodings", async
       device_id: "abcdefghij",
       ips: ["203.0.113.10", "2001:db8::1"],
     });
+    await call("controld_set_profile_restriction", {
+      profile_id: "1234567890",
+      name: "restriction/name",
+      status: 0,
+    });
 
     assert.deepEqual(requests.map(({ method, path }) => [method, path]), [
       ["POST", "/profiles"],
@@ -250,8 +260,11 @@ test("write tools send the documented methods, paths, and body encodings", async
       ["DELETE", "/devices/abcdefghij"],
       ["POST", "/access"],
       ["DELETE", "/access"],
+      ["PUT", "/profiles/1234567890/restrictions/restriction%2Fname"],
     ]);
     assert(requests.every(({ subOrgId }) => subOrgId === sub_org_id));
+    assert.equal(requests[18].contentType, "application/x-www-form-urlencoded");
+    assert.equal(requests[18].body, "status=0");
 
     const filters = requests[4];
     assert.equal(filters.contentType, "application/json");
@@ -277,7 +290,7 @@ test("write tools send the documented methods, paths, and body encodings", async
   }
 });
 
-test("organization write tools post the documented form fields", async () => {
+test("organization write tools send the documented form and JSON fields", async () => {
   const requests: CapturedRequest[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
@@ -324,6 +337,29 @@ test("organization write tools post the documented form fields", async () => {
     assert.equal(requests[1].path, "/organizations");
     assert.equal(requests[1].subOrgId, "1234567890");
     assert.equal(new URLSearchParams(requests[1].body).get("name"), "Renamed Org");
+
+    const domainCall = (name: string, args: Record<string, unknown>) => session.client.callTool({ name, arguments: args });
+    await domainCall("controld_create_internal_domain", {
+      domain: "corp.example.com",
+      resolvers: ["203.0.113.10"],
+      sub_org_id: "1234567890",
+    });
+    await domainCall("controld_update_internal_domain", { entry_id: "entry/id", resolvers: null, comment: "" });
+    await domainCall("controld_delete_internal_domain", { entry_id: "entry/id" });
+    assert.deepEqual(
+      requests.slice(2).map(({ method, path, body, subOrgId }) => [method, path, body, subOrgId]),
+      [
+        ["POST", "/network-settings/internal-domains", '{"domain":"corp.example.com","resolvers":["203.0.113.10"]}', "1234567890"],
+        ["PUT", "/network-settings/internal-domains/entry%2Fid", '{"resolvers":null,"comment":""}', null],
+        ["DELETE", "/network-settings/internal-domains/entry%2Fid", "", null],
+      ],
+    );
+    assert.equal(requests[2].contentType, "application/json");
+
+    const empty = await domainCall("controld_update_internal_domain", { entry_id: "entry/id" });
+    assert.equal(empty.isError, true);
+    assert.match(JSON.stringify(empty.content), /Send at least one of/);
+    assert.equal(requests.length, 5);
   } finally {
     await session.close();
   }

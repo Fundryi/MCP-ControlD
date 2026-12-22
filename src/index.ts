@@ -38,10 +38,9 @@ const skills = await loadSkills(fileURLToPath(new URL("../skills", import.meta.u
 function buildServer(): McpServer {
   const server = new McpServer(
     { name: "mcp-controld", version },
-    { instructions: INSTRUCTIONS },
+    { instructions: INSTRUCTIONS, extensions: skills ? [skills] : [] },
   );
   registerTools(server, client, config.writeToken !== undefined);
-  skills?.attach(server);
   return server;
 }
 

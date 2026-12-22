@@ -108,7 +108,8 @@ reachable from local branches; it is not a complete history audit. CI runs
   grants write access. Never route a GET through the write credential.
 - The server has no confirm step. The instructions and the skill tell the agent
   to get a clear yes before deleting a folder, device or profile, setting a
-  Block or Redirect default rule, and `controld_update_organization`.
+  Block or Redirect default rule, `controld_update_organization`, and creating,
+  updating or deleting an internal domain.
 - **Only GET is retried.** A write can take effect before the failure reaches
   us, and a 429 carries no promise the request was rejected before it ran.
 - Any new path built from user input goes through `apiPath` or `segment`. Never
@@ -154,6 +155,9 @@ Design and endpoint inventory are settled — see [PLAN.md](PLAN.md).
   fields for `PUT /organizations` but no identifier parameter, so how the target
   organization is chosen is an inference. Confirming it needs a live
   organization account. The tool says so in its own description.
+- The four internal-domain tools (`/network-settings/internal-domains`) are
+  **unverified** too: built from the reference pages, never run against a live
+  organization. Each says so in its own description.
 
 ## Always the latest version
 
@@ -164,8 +168,13 @@ Never copy a version number from a sibling repo, an old note or memory. Run
 `npm outdated` before closing a change.
 
 Node: 26 (active LTS since 2026-10-28). `engines`, `@types/node` and the CI
-matrix follow it; move them together when the next LTS starts. No exceptions
-today.
+matrix follow it; move them together when the next LTS starts.
+
+One exception: `@modelcontextprotocol/server` and `client` are held to one
+minor (`~`) and move together. The SDK says the `extensions` wiring that serves
+our skill may change in a minor release, and a caret range hands that release to
+every new install untested. Take each new SDK minor promptly: `~` also holds
+back security fixes that ship only there.
 
 ## MCP protocol and SDK
 
@@ -199,8 +208,8 @@ revisions 2024-10-07 to 2025-11-25 on one stdio command. That needs SDK v2.
   the stand-alone set on its own (see the mcp-blueprint skill). When a tool's
   name, inputs or behavior change, update the skill in the same change.
 - `skills/controld-mcp/` is served to clients that request the Skills
-  extension: `src/index.ts` loads it once with `loadSkills` and attaches it in
-  `buildServer`. If the load fails, it logs to stderr and the server runs with
+  extension: `src/index.ts` loads it once with `loadSkills` and passes it to
+  `McpServer` in the `extensions` option in `buildServer`. If the load fails, it logs to stderr and the server runs with
   its tools and instructions but without the extension. It ships in the npm
   package (`files`). The skill is public: placeholders only.
 - To check a protocol change for real, connect the built server with the v2

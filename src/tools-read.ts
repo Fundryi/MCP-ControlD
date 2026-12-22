@@ -19,6 +19,7 @@ const profileSectionPaths = {
   folders: "groups",
   rules: "rules",
   default_rule: "default",
+  restrictions: "restrictions",
 } as const;
 
 type ProfileSection = keyof typeof profileSectionPaths;
@@ -32,8 +33,9 @@ const profileConfigInput = z.object({
     "folders",
     "rules",
     "default_rule",
+    "restrictions",
     "all",
-  ]).describe("Configuration section to read, or 'all' to fetch every section in one call."),
+  ]).describe("Configuration section to read, or 'all' to fetch every section in one call. 'restrictions' returns the names of the enabled ones, such as safesearch."),
   folder_id: nonEmptyString.optional().describe("Rule folder ID as a string. Used for the rules section, also when section is all. Omit it or pass \"0\" for the root folder."),
   ...subOrgInput,
 }).strict();
@@ -43,6 +45,7 @@ const profileConfigInput = z.object({
 const catalogInput = z.object({
   catalog: z.enum([
     "profile_options",
+    "profile_restrictions",
     "device_types",
     "service_categories",
     "services",
@@ -107,6 +110,7 @@ export const readTools: readonly ToolDefinition[] = [
         ? `/services/categories/${segment(input.category ?? "")}`
         : {
             profile_options: "/profiles/options",
+            profile_restrictions: "/profiles/restrictions",
             device_types: "/devices/types",
             service_categories: "/services/categories",
             proxies: "/proxies",
@@ -168,6 +172,18 @@ export const readTools: readonly ToolDefinition[] = [
     ),
   }),
   defineTool({
+    name: "controld_list_internal_domains",
+    config: {
+      description: "List an organization's Internal Domains: domain suffixes that managed ctrld resolves outside Control D. Returns local entries, read-only entries inherited from the parent organization, and the effective list endpoints receive. Organization accounts only. UNVERIFIED: built from Control D's documentation, never run against a live organization.",
+      inputSchema: z.object(subOrgInput).strict(),
+      annotations: readAnnotations,
+    },
+    handler: (client, { sub_org_id }) => client.request(
+      "/network-settings/internal-domains",
+      { subOrgId: sub_org_id },
+    ),
+  }),
+  defineTool({
     name: "controld_get_request_ip",
     config: {
       description: "Get the caller IP address and handling datacenter.",
@@ -188,7 +204,7 @@ export const readTools: readonly ToolDefinition[] = [
   defineTool({
     name: "controld_request_read",
     config: {
-      description: "Escape hatch: GET any Control D API path with the read token. Use only when no typed tool covers what you need, for example the undocumented '/devices/users' and '/devices/routers'. Cannot modify anything.",
+      description: "Escape hatch: GET any Control D API path with the read token. Use only when no typed tool covers what you need, for example '/devices/users' (User devices only) and '/devices/routers' (Router devices only). Cannot modify anything.",
       inputSchema: z.object({
         path: apiPath,
         query: queryInput,

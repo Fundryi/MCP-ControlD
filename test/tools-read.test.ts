@@ -39,6 +39,7 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
       ["rules", {}],
       ["rules", { folder_id: "abcdefghij" }],
       ["default_rule", {}],
+      ["restrictions", {}],
     ] as const;
     for (const [section, extra] of profileSections) {
       await client.callTool({
@@ -49,6 +50,7 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
 
     const catalogs = [
       ["profile_options", {}],
+      ["profile_restrictions", {}],
       ["device_types", {}],
       ["service_categories", {}],
       ["services", { category: "tools" }],
@@ -79,6 +81,10 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
       await client.callTool({ name: "controld_get_organization", arguments: { view } });
     }
     await client.callTool({ name: "controld_get_network_status", arguments: {} });
+    await client.callTool({
+      name: "controld_list_internal_domains",
+      arguments: { sub_org_id: "1234567890" },
+    });
 
     assert.deepEqual(requests, [
       "/profiles/1234567890/filters|1234567890",
@@ -88,7 +94,9 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
       "/profiles/1234567890/rules|",
       "/profiles/1234567890/rules/abcdefghij|",
       "/profiles/1234567890/default|",
+      "/profiles/1234567890/restrictions|",
       "/profiles/options|",
+      "/profiles/restrictions|",
       "/devices/types|",
       "/services/categories|",
       "/services/categories/tools|",
@@ -105,6 +113,7 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
       "/organizations/members|",
       "/organizations/sub_organizations|",
       "/network|",
+      "/network-settings/internal-domains|1234567890",
     ]);
 
     const invalidCalls = [
@@ -120,14 +129,14 @@ test("calls every read tool endpoint with exact paths and queries", async () => 
       client.callTool({ name: "controld_get_billing", arguments: { view: "invalid" } }),
     ];
     for (const result of await Promise.all(invalidCalls)) assert.equal(result.isError, true);
-    assert.equal(requests.length, 24);
+    assert.equal(requests.length, 27);
   } finally {
     await client.close();
     await server.close();
   }
 });
 
-test("the raw read tool reaches undocumented paths and refuses off-host ones", async () => {
+test("the raw read tool reaches paths without a named tool and refuses off-host ones", async () => {
   const requests: string[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     assert.equal(init?.method, "GET");
@@ -202,6 +211,7 @@ test("section 'all' fetches every profile section in one call", async () => {
       "/profiles/1234567890/filters",
       "/profiles/1234567890/filters/external",
       "/profiles/1234567890/groups",
+      "/profiles/1234567890/restrictions",
       "/profiles/1234567890/rules",
       "/profiles/1234567890/services",
     ]);
@@ -213,6 +223,7 @@ test("section 'all' fetches every profile section in one call", async () => {
       "filters",
       "folders",
       "note",
+      "restrictions",
       "rules",
       "services",
     ]);

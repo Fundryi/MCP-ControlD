@@ -35,8 +35,8 @@ Revoke it in the Control D dashboard and create a new one. Revoking is immediate
 
 ## About the escape hatches
 
-`controld_request_read` and `controld_request_write` can reach any Control D path. They exist because Control D serves endpoints its documentation does not cover, and without them those endpoints are unreachable.
+`controld_request_read` and `controld_request_write` can reach any Control D path. They exist because Control D has endpoints no named tool covers, and without them those endpoints are unreachable.
 
-They validate the path and the HTTP method, and `controld_request_write` checks that its body is a set of named fields in the chosen encoding. They do not validate the body against the endpoint, because there is no schema to validate it against. `controld_request_write` is annotated `destructiveHint`, and like every write tool it needs a write credential.
+They validate the path and the HTTP method, and `controld_request_write` checks that its body is a set of named fields in the chosen encoding. They do not validate the body against the endpoint, because they hold no per-endpoint schema to validate it against. `controld_request_write` is annotated `destructiveHint`, and like every write tool it needs a write credential.
 
 If you want the raw write tool gone, do not configure a write credential. If you want writes but not the raw one, that is not currently separable; open an issue and say so.

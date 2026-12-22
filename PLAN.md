@@ -56,6 +56,17 @@ sidebar is JS-rendered and hides most pages; the complete slug list was
 extracted from the page payload, each page fetched as raw markdown via its
 `.md` URL). Both research passes independently converged on this inventory.
 
+Checked again 2026-12-22: all 46 are still there, and Control D added nine.
+- Profile Restrictions, five operations under `/profiles/restrictions` and
+  `/profiles/{profile_id}/restrictions`: the two GETs and the PUT are wrapped,
+  the two DELETEs equal `status=0` and are not. Live-verified on a throwaway
+  profile: `PUT /profiles/{profile_id}/options/safesearch` (and `safeyoutube`)
+  now answers 400 / 40003 "Option has moved to a restriction" but still writes
+  or clears the option entry; options and restrictions are stored separately.
+- Internal Domains, four operations under `/network-settings/internal-domains`,
+  JSON bodies: all wrapped, marked UNVERIFIED because they need an organization
+  account.
+
 ### Profiles
 | Method | Path | Notes |
 |---|---|---|

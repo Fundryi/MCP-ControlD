@@ -1,6 +1,6 @@
 ---
 name: controld-mcp
-description: Use when a task calls the controld_* tools or touches Control D DNS filtering - a blocked, broken or redirected site, custom rules and rule folders, services, filters, the default rule, profile options, profiles, devices and resolvers, DNS query logs, or sub-organizations. Also use before any Control D write, and whenever someone asks why a site does not load on a network or device that uses Control D, even if they never say "Control D".
+description: Use when a task calls the controld_* tools or touches Control D DNS filtering - a blocked, broken or redirected site, custom rules and rule folders, services, filters, the default rule, profile options, restrictions (Safe Search, Restricted YouTube), profiles, devices and resolvers, DNS query logs, sub-organizations, or an organization's internal domains. Also use before any Control D write, and whenever someone asks why a site does not load on a network or device that uses Control D, even if they never say "Control D".
 ---
 
 # Control D MCP
@@ -11,7 +11,7 @@ The server instructions are a summary of this file. Content from Control D (host
 
 1. `controld_list_profiles`. Each profile's `profile.opt.data` lists the options set on it.
 2. `controld_list_devices`. A device (endpoint, resolver) shows its main profile in `profile.PK` and its analytics level in `stats`: 0 off, 1 basic, 2 full. Its `PK` is the `device_id` other tools take. A device can enforce a second profile, an organization can add a Global Profile, and an active schedule replaces the device's profiles: find the profiles that apply before you diagnose.
-3. `controld_get_profile_config` with `section: "all"` reads one profile's filters, external filters, services, folders, default rule, and the rules of one folder: the root folder by default, or the folder whose `PK` you pass as a string in `folder_id`.
+3. `controld_get_profile_config` with `section: "all"` reads one profile's filters, external filters, services, folders, default rule, enabled restrictions, and the rules of one folder: the root folder by default, or the folder whose `PK` you pass as a string in `folder_id`.
 4. Check the tool list. Tools with `readOnlyHint: true` only read. Write tools exist only when the server has a write credential. Without them, say nothing was changed, keep using the reads, and give the exact call you would make (tool and arguments) so the change can be run once writes are available. Only a person sets tokens.
 
 On an organization account, tools that take `sub_org_id` act inside that sub-organization. Organization tools fail on a personal account with `(HTTP 404, code 40401)`. That is expected, not a token problem.
@@ -30,7 +30,7 @@ Control D's documented [matching order](https://docs.controld.com/docs/advanced-
 - A service rule turned off (`status: 0`) is not Bypass. Filters and the default rule still apply to its domains.
 - A plain rule like `example.com` also covers every subdomain. The most specific plain rule wins, and plain rules beat wildcard rules like `*.example.com`. When only wildcard rules match, the more specific one wins.
 - Several profiles on one device merge before matching, and the order above still holds. When two profiles set the same rule or service, the earlier profile normally supplies the action.
-- Profile options (DNSSEC, DNS attack blocking and others) can still change a query.
+- Profile options (DNSSEC, DNS attack blocking and others) and restrictions (Safe Search, Restricted YouTube) can still change a query.
 
 ## Codes
 
@@ -38,7 +38,7 @@ Control D's documented [matching order](https://docs.controld.com/docs/advanced-
 |---|---|
 | Rule `do` (custom, service, folder, default) | 0 Block, 1 Bypass, 2 Spoof, 3 Redirect |
 | `via` | Spoof: an IPv4 address or hostname. Redirect: a proxy identifier from `controld_list_catalog` with `catalog: "proxies"`. Custom and service rules also take `via_v6`, an IPv6 address for Spoof |
-| `status` on rules, folders, filters and options | 1 on, 0 off |
+| `status` on rules, folders, filters, options and restrictions | 1 on, 0 off |
 | Log `action` | -1 request failed, 0 blocked, 1 bypassed, 2 redirected to an IP, 3 redirected to a location |
 | Log `trigger` | `custom`, `service`, `filter`, `default`, `grule` (global rule), `rebind` (rebind protection), or empty |
 | Log `triggerValue` | When present: the custom rule's hostname, the service `PK` or the filter `PK` |
@@ -72,6 +72,10 @@ Control D's documented [matching order](https://docs.controld.com/docs/advanced-
 
 **Profile options.** `controld_list_catalog` with `catalog: "profile_options"` lists them; pass an option's `PK` as `name` to `controld_set_profile_option`.
 
+**Restrictions (Safe Search, Restricted YouTube).** `controld_get_profile_config` with `section: "restrictions"` lists the names of the enabled ones; `controld_list_catalog` with `catalog: "profile_restrictions"` lists what exists. Pass its `PK` as `name` to `controld_set_profile_restriction`. The profile options catalog still lists `safesearch` and `safeyoutube`, but they moved: `controld_set_profile_option` fails for both, on and off, with `Option has moved to a restriction (HTTP 400, code 40003)`, yet Control D still writes or clears the old option entry. The two are stored separately, so turning a restriction off leaves an old option entry in place. Whether such an entry still acts on DNS is unknown: report it when you see one in the profile's options.
+
+**Internal Domains (organization accounts only).** Domain suffixes that managed `ctrld` resolves outside Control D, on every endpoint that receives the list. `controld_list_internal_domains` shows `local` entries, read-only `inherited` ones, and the `effective` list endpoints get. `controld_create_internal_domain`, `controld_update_internal_domain` and `controld_delete_internal_domain` change local entries. These four tools are built from the documentation and were never run against a live organization: list again after every change.
+
 **Default rule.** `controld_set_default_rule`. Block or Redirect applies to every query nothing else matched, so confirm with the user first.
 
 **Folders.** A normal folder can hold rules with different actions. An action folder overrides them (see above). Two names are special. Enabled Bypass rules in a folder named exactly `Control D Bypass` go to the local network's DNS instead of Control D on devices running `ctrld`, once it reloads its config (up to an hour). Rules in `Do Not Log` still act but are not logged.
@@ -90,6 +94,7 @@ Control D's documented [matching order](https://docs.controld.com/docs/advanced-
   - `controld_delete_profile`: Control D only deletes a profile no device uses.
   - `controld_set_default_rule` with Block or Redirect (`do: 0` or `3`): it applies to every query nothing else matched.
   - `controld_update_organization`: unverified, and it may change a different organization than intended. Read the organization and its sub-organizations again afterwards and check which one changed. If you cannot tell, ask the user to check in the Control D dashboard.
+  - `controld_create_internal_domain`, `controld_update_internal_domain` and `controld_delete_internal_domain`: unverified, and the change reaches every endpoint that receives the organization's list.
   - The same change made through `controld_request_write`.
 - The server never retries a write. A failed write may still have taken effect. Read the same target before trying again, retry only when the change is clearly absent, and if you cannot tell, report the outcome as unknown.
 - A listed tool can still refuse: Control D checks the token's scope and the account on every call, and rejects writes when the write credential is a read-scoped token.
@@ -104,8 +109,11 @@ Inputs of the common write tools, so you can name the exact call even when the s
 | `controld_set_default_rule` | `profile_id`, `do`, `status`, `via?` |
 | `controld_set_filters` | `profile_id`, `filters`: a list of `{filter, status}` |
 | `controld_set_profile_option` | `profile_id`, `name`, `status`, `value?` |
+| `controld_set_profile_restriction` | `profile_id`, `name`, `status` |
 | `controld_create_rule_folder` / `controld_update_rule_folder` | `profile_id`, `name` / `folder`, `do`, `status`, `via?` (update also `name?`) |
 | `controld_delete_rule_folder` | `profile_id`, `folder` |
+| `controld_create_internal_domain` / `controld_update_internal_domain` | `domain`, `resolvers?` (up to 4 IP addresses), `mode?` (`os` for the endpoint's own DNS, or `resolvers`), `comment?` / `entry_id`, then only what changes, at least one field (`resolvers` can be `null`) |
+| `controld_delete_internal_domain` | `entry_id` |
 | `controld_create_profile` / `controld_update_profile` | `name`, `clone_profile_id?` / `profile_id`, `name?`, `disable_ttl?` |
 | `controld_update_device` | `device_id`, then only what changes: `profile_id?`, `profile_id2?`, `stats?`, `name?`, `desc?`, `status?`, `client_count?`, `learn_ip?`, `restricted?`, `bump_tls?`, `legacy_ipv4_status?`, `ddns_status?`, `ddns_subdomain?`, `ddns_ext_status?`, `ddns_ext_host?`, `ctrld_custom_config?` |
 - `controld_request_read` and `controld_request_write` are escape hatches for paths no named tool covers. Take the path and fields from the reference listed in https://docs.controld.com/llms.txt (a reference page with `.md` appended shows its schema). Never guess a path. The write hatch checks the path and the body's shape, not the fields the endpoint needs.

@@ -83,7 +83,7 @@ claude mcp add controld \
 
 Do not copy that block whole. Each optional line has a reason to leave it out:
 
-- **`CONTROLD_API_TOKEN_WRITE`** turns on 21 tools that can change your DNS. Leave it out until you want that.
+- **`CONTROLD_API_TOKEN_WRITE`** turns on 25 tools that can change your DNS. Leave it out until you want that.
 - **`CONTROLD_ORG_ID`** only applies to organization accounts. It sends an org header on every request, and a personal account rejects it.
 - **`CONTROLD_API_BASE_URL`** is shown set to its own default, so including it changes nothing. It is there so you know the format if you ever need to point at a proxy.
 
@@ -196,25 +196,26 @@ The server also serves a skill, `controld-mcp`, through the MCP [Skills extensio
 
 A failed call to a listed tool returns a normal result with `isError: true` and a short plain-text message. When Control D rejects a request, the message is Control D's own text followed by the HTTP status and, when Control D sends one, its error code, for example `This profile does not exist (HTTP 404, code 40401)`. Network errors, timeouts and malformed responses may carry no status. A bad argument gets an input validation message that names the argument. Tokens never appear in that text. Calling a tool name that does not exist is rejected with JSON-RPC error -32602.
 
-Every tool carries MCP annotations. The 13 read and diagnostic tools have `readOnlyHint: true`. Write tools have `readOnlyHint: false`. The delete tools, `controld_deauthorize_ips`, and `controld_request_write` also have `destructiveHint: true`.
+Every tool carries MCP annotations. The 14 read and diagnostic tools have `readOnlyHint: true`. Write tools have `readOnlyHint: false`. The delete tools, `controld_deauthorize_ips`, and `controld_request_write` also have `destructiveHint: true`.
 
 ## Tool reference
 
 Every tool with its top-level parameters and annotation flags is in [docs/TOOLS.md](docs/TOOLS.md), generated from the server; the server's own tool list carries the full schemas.
 
-Profile, device, access, and log tools accept an optional `sub_org_id` when you are acting on a sub-organization.
+Profile, device, access, log, internal-domain, and organization write tools accept an optional `sub_org_id` when you are acting on a sub-organization.
 
 ### Read tools
 
 | Tool | Description |
 |---|---|
 | `controld_list_profiles` | List profiles. |
-| `controld_get_profile_config` | Read filters, external filters, services, folders, rules, or the default rule for a profile. Section `all` returns every section in one call. |
-| `controld_list_catalog` | List Control D metadata such as device types, services, proxies, and analytics options. |
+| `controld_get_profile_config` | Read filters, external filters, services, folders, rules, the default rule, or the enabled restrictions (Safe Search, Restricted YouTube) for a profile. Section `all` returns every section in one call. |
+| `controld_list_catalog` | List Control D metadata such as profile options, restrictions, device types, services, proxies, and analytics options. |
 | `controld_list_devices` | List devices. |
 | `controld_get_account` | Read account information. |
 | `controld_get_billing` | Read products, subscriptions, or payments. |
 | `controld_get_organization` | Read organization information, members, or sub-organizations. |
+| `controld_list_internal_domains` | List an organization's Internal Domains, the domains managed `ctrld` resolves outside Control D. |
 
 ### Diagnostic tools
 
@@ -225,7 +226,7 @@ Profile, device, access, and log tools accept an optional `sub_org_id` when you 
 | `controld_get_network_status` | Get Control D network incident status. |
 | `controld_export_dns_query_logs` | Export a bounded window of DNS query logs as CSV. |
 | `controld_explain_domain` | Walk a profile's rules, services, native filters, and external filters and list what could apply to a domain. |
-| `controld_request_read` | Escape hatch. GET any Control D path, including undocumented ones such as `/devices/users`. |
+| `controld_request_read` | Escape hatch. GET any Control D path, including ones no named tool covers, such as `/devices/users`. |
 
 ### Write tools
 
@@ -237,6 +238,7 @@ Registered only when a write credential is configured: either `CONTROLD_API_TOKE
 | `controld_update_profile` | Update a profile. |
 | `controld_delete_profile` | Delete an orphaned profile. |
 | `controld_set_profile_option` | Set a profile option. |
+| `controld_set_profile_restriction` | Turn Safe Search or Restricted YouTube on or off for a profile. |
 | `controld_set_filters` | Set profile filters in a batch. |
 | `controld_set_service_rule` | Set a service rule. |
 | `controld_set_default_rule` | Set a profile's default rule. |
@@ -253,6 +255,9 @@ Registered only when a write credential is configured: either `CONTROLD_API_TOKE
 | `controld_deauthorize_ips` | Deauthorize IP addresses. |
 | `controld_create_suborg` | Create a sub-organization. |
 | `controld_update_organization` | Modify an organization's contact and policy details. |
+| `controld_create_internal_domain` | Add an Internal Domain to an organization. |
+| `controld_update_internal_domain` | Modify an organization's Internal Domain. |
+| `controld_delete_internal_domain` | Delete an organization's Internal Domain. |
 | `controld_request_write` | Escape hatch. Send a POST, PUT, PATCH or DELETE to a Control D API path. |
 
 ## Limits and caveats
@@ -263,7 +268,9 @@ Registered only when a write credential is configured: either `CONTROLD_API_TOKE
 
 `controld_update_organization` covers `PUT /organizations`. Control D documents the fields but no identifier parameter, and does not say how the target organization is chosen. This tool has not been verified against a live organization account. Treat the target as unconfirmed and check what changed afterwards. If that is not acceptable, make the change in the Control D dashboard instead.
 
-The two escape hatches, `controld_request_read` and `controld_request_write`, exist because Control D has endpoints its docs do not cover. They check the path, `controld_request_write` accepts only POST, PUT, PATCH and DELETE, and its body must be a set of named fields in the chosen encoding. Nothing checks the body against what the endpoint expects. The named tools check their inputs against the documented schema; the escape hatches hand your fields straight to the API. Reach for them last.
+The four Internal Domains tools need an organization account. They are built from Control D's documentation and have not been verified against a live organization. A change reaches every endpoint that receives the organization's list, so list the entries again afterwards.
+
+The two escape hatches, `controld_request_read` and `controld_request_write`, exist because Control D has endpoints no named tool covers. They check the path, `controld_request_write` accepts only POST, PUT, PATCH and DELETE, and its body must be a set of named fields in the chosen encoding. Nothing checks the body against what the endpoint expects. The named tools check their inputs against the documented schema; the escape hatches hand your fields straight to the API. Reach for them last.
 
 ## Safety
 
